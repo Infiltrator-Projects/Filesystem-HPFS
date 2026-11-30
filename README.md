@@ -2,7 +2,7 @@
 
 ## 1. Purpose and format scope
 
-High Performance File System (HPFS). This repository is the designated independent implementation home for InfiltratorOS. **Independent read-only Common V2 development provider. No released installable package yet.**
+High Performance File System (HPFS). This repository is the designated independent implementation home for InfiltratorOS. **Independent read-only Common V2 development provider. v0.1.1 runtime release published.**
 
 ## 2. On-disk architecture and invariants
 
@@ -18,11 +18,11 @@ Mutation, formatting, check/repair and DEFRAG map/plan/execute/verify/recover re
 
 ## 5. Build, installation and release
 
-The target installation is `/System/Filesystems/HPFS.so` and `/System/Resources/Documentation/Filesystem-HPFS.pdf`. Neither file is currently distributed as a release. For development, check out the pinned Libraries revision shown in CI, then run `make carrier` (or the exact CI build steps for UDF). The intended release remains a portable amd64 DEB and CPU-native source-first RUN, with GitHub's automatic source archive.
+The target installation is `/System/Filesystems/HPFS.so` and `/System/Resources/Documentation/Filesystem-HPFS.pdf`. The [v0.1.1 runtime release](https://github.com/Infiltrator-Projects/Filesystem-HPFS/releases/tag/v0.1.1) is published with portable amd64 DEB and native RUN assets. For development, check out the pinned Libraries revision shown in CI, then run `make carrier`.
 
 ## 6. Qualification and limitations
 
-Exact tested source [d36c85b11ceb](https://github.com/Infiltrator-Projects/Filesystem-HPFS/commit/d36c85b11cebedf1ea9402ae8b18e5beb93bf5e3); [passing provider CI 45954671125](https://github.com/Infiltrator-Projects/Filesystem-HPFS/actions/runs/45954671125). Clean standard HPFS, ASCII case-insensitive names, bitmap and directory-band validation, fnode/anode extent trees and dnode directories. Byte-authored tests passed; historical OS/2 media, code pages, extended attributes, hotfix remapping, HPFS386 and signed firmware boot remain unqualified. Formatting, writes, repair, defragmentation and release remain unqualified.
+Exact tested source [d36c85b11ceb](https://github.com/Infiltrator-Projects/Filesystem-HPFS/commit/d36c85b11cebedf1ea9402ae8b18e5beb93bf5e3); [passing provider CI 45954671125](https://github.com/Infiltrator-Projects/Filesystem-HPFS/actions/runs/45954671125). Clean standard HPFS, ASCII case-insensitive names, bitmap and directory-band validation, fnode/anode extent trees and dnode directories. Byte-authored tests passed; historical OS/2 media, code pages, extended attributes, hotfix remapping, HPFS386 and signed firmware boot remain unqualified. Formatting, writes, repair and defragmentation remain unqualified.
 
 ## 7. Technical references and provenance
 
@@ -35,4 +35,4 @@ Exact tested source [d36c85b11ceb](https://github.com/Infiltrator-Projects/Files
 - [Project philosophy](docs/PHILOSOPHY.md)
 - [Common ABI](https://github.com/Infiltrator-Projects/Libraries)
 
-Preserve inherited notices and licences on source extraction; new project-authored code uses GPL-3.0-or-later. The [technical reference](docs/HPFS-TECHNICAL-REFERENCE.md) expands original-format research. installation remains pending. Central code or test results are not evidence of an independent provider.
+Preserve inherited notices and licences on source extraction; new project-authored code uses GPL-3.0-or-later. The [technical reference](docs/HPFS-TECHNICAL-REFERENCE.md) expands original-format research. Central code or test results are not evidence of an independent provider.
