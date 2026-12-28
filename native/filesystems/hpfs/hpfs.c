@@ -267,10 +267,10 @@ static int discover(const IfsFsHostRuntimeV2 *h,Volume *out)
     if(raw[8]!=2||raw[9]>2||(spare[8]&0x1f)||spare[9]||le32(spare+16)||
        le32(raw+20)||le32(spare+40)||le32(spare+44))return IFS_FS_UNSUPPORTED;
     v.variant=1;v.root=le32(raw+12);v.sectors=le32(raw+16);
-    v.bmdir=le32(raw+24);v.band_count=le32(raw+44);v.band_start=le32(raw+48);v.dmap=le32(raw+56);
+    v.bmdir=le32(raw+24);v.band_count=le32(raw+48);v.band_start=le32(raw+52);v.dmap=le32(raw+60);
     if(v.sectors<32||v.sectors>MAX_SECTORS||v.sectors>h->volume_bytes/512||
        !span(&v,v.band_start,v.band_count)||v.band_start<20||v.band_start%4||
-       v.band_count%4||v.band_count/4>16384||le32(raw+52)!=v.band_start+v.band_count-1)
+       v.band_count%4||v.band_count/4>16384||le32(raw+56)!=v.band_start+v.band_count-1)
         return IFS_FS_CORRUPT;
     rc=bitmap_load(&v);
     Node root;if(!rc)rc=fnode(&v,v.root,0,&root);

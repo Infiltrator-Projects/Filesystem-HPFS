@@ -32,7 +32,8 @@ static void fixture(void)
     memset(disk,0,sizeof disk);memset(blk(20),255,2048);memset(blk(28),255,2048);
     take(0,64);w32(blk(24),20);
     uint8_t *p=blk(16);w32(p,0xf995e849);w32(p+4,0xfa53e9c5);p[8]=2;p[9]=2;
-    w32(p+12,64);w32(p+16,N);w32(p+24,24);w32(p+44,32);w32(p+48,32);w32(p+52,63);w32(p+56,28);
+    w32(p+12,64);w32(p+16,N);w32(p+24,24);w32(p+44,1700000000); /* last optimisation, never the directory size */
+    w32(p+48,32);w32(p+52,32);w32(p+56,63);w32(p+60,28);
     p=blk(17);w32(p,0xf9911849);w32(p+4,0xfa5229c5);
     fn(64,64,32,0);fn(65,64,0,700);fn(66,64,40,0);fn(67,66,0,3);fn(68,64,0,1);
     p=blk(65);p[56]=128;p[60]=11;p[61]=1;w16(p+62,16);w32(p+64,UINT32_MAX);w32(p+68,70);
@@ -79,6 +80,9 @@ int main(int argc,char **argv)
           .volume_bytes=sizeof disk,.logical_sector_bytes=sector,.physical_sector_bytes=sector,.maximum_transfer_bytes=4096,
           .read_at=rd,.allocate=alloc,.release=drop};
         uint32_t got=0;assert(core->probe(&h,&got)==0&&got==1&&!allocs);
+        w32(blk(16)+56,64);
+        assert(core->probe(&h,&got)==IFS_FS_CORRUPT&&!allocs);
+        memcpy(disk,saved,sizeof disk);
         void *v=NULL,*other=NULL;IfsFsVolumeInfoV2 i={.structure_bytes=sizeof i};
         assert(core->mount(&h,&v,&i)==0&&v&&i.total_bytes==sizeof disk&&i.free_bytes==(N-74)*B);
         const IfsFsAllocationOpsV2 *allocation=(const void *)ifs_fs_group_v2(api,IFS_FS_GROUP_ALLOCATION);
