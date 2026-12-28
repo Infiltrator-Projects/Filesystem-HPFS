@@ -41,7 +41,9 @@ static int allocated(const Volume *v,uint32_t at,uint32_t n)
 {
     if(!span(v,at,n))return 0;
     if(!v->bits)return 1;
-    for(uint32_t j=0;j<n;++j)if(bit(v->bits,at+j))return 0;
+    while(n&&(at&7u)){if(bit(v->bits,at))return 0;at++;n--;}
+    while(n>=8){if(v->bits[at/8])return 0;at+=8;n-=8;}
+    while(n){if(bit(v->bits,at))return 0;at++;n--;}
     return 1;
 }
 static int system_span(const Volume *v,uint32_t at,uint32_t n)
@@ -396,8 +398,10 @@ static const IfsFsAllocationOpsV2 allocation_ops = {
 static const IfsFsCoreOpsV2 core={.header={2,sizeof(core),IFS_FS_GROUP_CORE,0,IFS_FS_CORE_PROBE|IFS_FS_CORE_MOUNT|IFS_FS_CORE_STAT|IFS_FS_CORE_LIST|IFS_FS_CORE_READ},.probe=probe,.mount=mount,.unmount=unmount,.stat=stat_path,.directory_entry=list_path,.read=read_path};
 static const IfsFsVolumeOpsV2 volume={.header={2,sizeof(volume),IFS_FS_GROUP_VOLUME,0,IFS_FS_VOLUME_QUERY},.query=query};
 static const IfsFsGroupHeaderV2 *group(uint32_t id,uint32_t lo,uint32_t hi)
-{if(lo>2||hi<2)return NULL;if(id==IFS_FS_GROUP_DEFRAG)return &defrag_ops.header;
- if(id==IFS_FS_GROUP_CORE)return &core.header;if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_ops.header;
+{if(lo>2||hi<2)return NULL;
+ if(id==IFS_FS_GROUP_DEFRAG)return &defrag_ops.header;
+ if(id==IFS_FS_GROUP_CORE)return &core.header;
+ if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_ops.header;
  if(id==IFS_FS_GROUP_VOLUME)return &volume.header;
  return NULL;}
 static const IfsFsModuleApiV2 api={.abi_version=2,.structure_bytes=sizeof(api),.format_id="hpfs",
