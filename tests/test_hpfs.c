@@ -74,7 +74,7 @@ int main(int argc,char **argv)
     assert(argc==2);void *lib=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);if(!lib){puts(dlerror());return 1;}
     IfsFsModuleApiEntryV2 entry;*(void **)(&entry)=dlsym(lib,IFS_FS_COMMON_EXPORT_V2);assert(entry);
     const IfsFsModuleApiV2 *api=entry();assert(ifs_fs_api_v2_valid(api,"hpfs"));
-    const IfsFsCoreOpsV2 *core=(const void *)ifs_fs_group_v2(api,IFS_FS_GROUP_CORE);assert(core&&!core->write);
+    const IfsFsCoreOpsV2 *core=(const void *)ifs_fs_group_v2(api,IFS_FS_GROUP_CORE);assert(core&&core->write);
     for(sector=512;sector<=4096;sector*=8){
         IfsFsHostRuntimeV2 h={.abi_version=2,.structure_bytes=sizeof(h),.capabilities=IFS_FS_HOST_READ_ONLY,
           .volume_bytes=sizeof disk,.logical_sector_bytes=sector,.physical_sector_bytes=sector,.maximum_transfer_bytes=4096,
@@ -87,6 +87,8 @@ int main(int argc,char **argv)
         assert(core->mount(&h,&v,&i)==0&&v&&i.total_bytes==sizeof disk&&i.free_bytes==(N-74)*B);
         const IfsFsAllocationOpsV2 *allocation=(const void *)ifs_fs_group_v2(api,IFS_FS_GROUP_ALLOCATION);
         check_allocation_pages(allocation,v,B,h.volume_bytes,i.free_bytes,fixture_allocated);
+        assert(core->write(v,"/boot.efi",0,"Z",1)==IFS_FS_ACCESS);
+        assert(core->remove(v,"/boot.efi")==IFS_FS_ACCESS);
         assert(core->mount(&h,&other,&i)==0&&other!=v);
         char name[256];IfsFsEntryV2 e={.structure_bytes=sizeof e,.name=name,.name_capacity=sizeof name};
         assert(core->directory_entry(v,"/",0,&e)==0&&!strcmp(name,"boot.efi"));

@@ -18,6 +18,8 @@ typedef struct {
              dmap,bmdir,bmdir_count,bands;
     uint8_t *bits,*dirbits;uint32_t *maps;
     uintptr_t token;
+    int dirty;
+    void *state,*plan;
 } Volume;
 typedef struct {uint32_t id,type,droot,bytes;uint8_t allocation[104];} Node;
 typedef struct {Node node;uint32_t length;char name[MAX_NAME+1];} Entry;
@@ -56,6 +58,8 @@ static int data_span(const Volume *v,uint32_t at,uint32_t n)
 {return allocated(v,at,n)&&!system_span(v,at,n)&&!overlap(at,n,v->band_start,v->band_count);}
 static void dispose(Volume *v)
 {
+    if(v->plan)v->host.release(v->host.context,v->plan);
+    if(v->state)v->host.release(v->host.context,v->state);
     if(v->bits)v->host.release(v->host.context,v->bits);
     if(v->dirbits)v->host.release(v->host.context,v->dirbits);
     if(v->maps)v->host.release(v->host.context,v->maps);
@@ -360,9 +364,10 @@ static int map_impl(void *handle,const char *path,uint64_t first,IfsFsExtentV2 *
 }
 #include "layout.h"
 #include "format.h"
+#include "update.h"
 #define WRAP(name,args,call) static int name args{if(!enter())return IFS_FS_BUSY;return leave(call);}
 WRAP(probe,(const IfsFsHostRuntimeV2 *h,uint32_t *v),probe_impl(h,v))
-WRAP(mount,(const IfsFsHostRuntimeV2 *h,void **p,IfsFsVolumeInfoV2 *o),mount_impl(h,p,o))
+WRAP(mount,(const IfsFsHostRuntimeV2 *h,void **p,IfsFsVolumeInfoV2 *o),offline_mount(h,p,o))
 WRAP(unmount,(void *p),unmount_impl(p))
 WRAP(stat_path,(void *p,const char *s,IfsFsEntryV2 *o),stat_impl(p,s,o))
 WRAP(list_path,(void *p,const char *s,uint32_t i,IfsFsEntryV2 *o),list_impl(p,s,i,o))
@@ -373,6 +378,13 @@ static const IfsFsDefragOpsV2 defrag_ops={
     .map=file_map};
 WRAP(format_volume,(const IfsFsHostRuntimeV2*h,uint32_t v,const char*l,uint32_t f),format_impl(h,v,l,f))
 WRAP(check_volume,(void*h,uint32_t f,uint64_t*n),check_impl(h,f,n))
+WRAP(create_file,(void*h,const char*p,uint32_t t),change_entry(h,p,NULL,t))
+WRAP(rename_file,(void*h,const char*a,const char*b),change_entry(h,a,b,IFS_FS_ENTRY_FILE))
+WRAP(remove_file,(void*h,const char*p),remove_impl(h,p))
+WRAP(truncate_file,(void*h,const char*p,uint64_t n),change_data(h,p,n,NULL,0,1))
+WRAP(write_file,(void*h,const char*p,uint64_t a,const void*s,uint32_t n),change_data(h,p,a,s,n,0))
+WRAP(sync_volume,(void*h),sync_impl(h))
+WRAP(recover_volume,(void*h,uint32_t f,uint64_t*n),recover_impl(h,f,n))
 WRAP(query,(void *p,IfsFsVolumeInfoV2 *o),query_impl(p,o))
 /* Mount has validated the native bitmap and reconciled its free count.
  * Use the same bit order and occupancy predicate as the namespace reader,
@@ -399,8 +411,11 @@ static const IfsFsAllocationOpsV2 allocation_ops = {
     .header={2,sizeof(allocation_ops),IFS_FS_GROUP_ALLOCATION,0,IFS_FS_ALLOCATION_MAP},
     .map=allocation_map
 };
-static const IfsFsCoreOpsV2 core={.header={2,sizeof(core),IFS_FS_GROUP_CORE,0,IFS_FS_CORE_PROBE|IFS_FS_CORE_MOUNT|IFS_FS_CORE_STAT|IFS_FS_CORE_LIST|IFS_FS_CORE_READ},.probe=probe,.mount=mount,.unmount=unmount,.stat=stat_path,.directory_entry=list_path,.read=read_path};
-static const IfsFsVolumeOpsV2 volume={.header={2,sizeof(volume),IFS_FS_GROUP_VOLUME,0,IFS_FS_VOLUME_QUERY|IFS_FS_VOLUME_FORMAT|IFS_FS_VOLUME_CHECK},
+static const IfsFsCoreOpsV2 core={.header={2,sizeof(core),IFS_FS_GROUP_CORE,0,IFS_FS_CORE_ALL},
+ .create=create_file,.write=write_file,.remove=remove_file,.truncate=truncate_file,.rename=rename_file,
+ .probe=probe,.mount=mount,.unmount=unmount,.stat=stat_path,.directory_entry=list_path,.read=read_path};
+static const IfsFsVolumeOpsV2 volume={.header={2,sizeof(volume),IFS_FS_GROUP_VOLUME,0,IFS_FS_VOLUME_QUERY|IFS_FS_VOLUME_FORMAT|IFS_FS_VOLUME_CHECK|IFS_FS_VOLUME_REPAIR|IFS_FS_VOLUME_SYNC},
+ .sync=sync_volume,.repair=recover_volume,
  .query=query,.format=format_volume,.check=check_volume};
 static const IfsFsGroupHeaderV2 *group(uint32_t id,uint32_t lo,uint32_t hi)
 {if(lo>2||hi<2)return NULL;

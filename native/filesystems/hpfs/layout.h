@@ -127,3 +127,13 @@ static void make_directory(const State *s,uint8_t *p)
     }
     at+=dirent(p+at,0,8,0,"\377",1,0,0);p32(p+4,at);
 }
+static int lookup(const State *s,const char *path,unsigned *len)
+{
+    if(!path||path[0]!='/')return -2;
+    unsigned n=0;while(n<=NAME_LIMIT&&path[n+1])n++;
+    if(!legal(path+1,n))return -2;
+    *len=n;
+    for(unsigned i=0;i<FILES;i++)
+        if(n==s->file[i].len&&equal_name(path+1,s->file[i].name,n))return (int)i;
+    return -1;
+}
