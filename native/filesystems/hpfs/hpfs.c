@@ -365,6 +365,7 @@ static int map_impl(void *handle,const char *path,uint64_t first,IfsFsExtentV2 *
 #include "layout.h"
 #include "format.h"
 #include "update.h"
+#include "relocate.h"
 #define WRAP(name,args,call) static int name args{if(!enter())return IFS_FS_BUSY;return leave(call);}
 WRAP(probe,(const IfsFsHostRuntimeV2 *h,uint32_t *v),probe_impl(h,v))
 WRAP(mount,(const IfsFsHostRuntimeV2 *h,void **p,IfsFsVolumeInfoV2 *o),offline_mount(h,p,o))
@@ -373,9 +374,7 @@ WRAP(stat_path,(void *p,const char *s,IfsFsEntryV2 *o),stat_impl(p,s,o))
 WRAP(list_path,(void *p,const char *s,uint32_t i,IfsFsEntryV2 *o),list_impl(p,s,i,o))
 WRAP(read_path,(void *p,const char *s,uint64_t a,void *b,uint32_t n),read_impl(p,s,a,b,n))
 WRAP(file_map,(void*h,const char*p,uint64_t a,IfsFsExtentV2*out,uint32_t n,uint32_t*w),map_impl(h,p,a,out,n,w))
-static const IfsFsDefragOpsV2 defrag_ops={
-    .header={2,sizeof(defrag_ops),IFS_FS_GROUP_DEFRAG,0,IFS_FS_DEFRAG_MAP},
-    .map=file_map};
+
 WRAP(format_volume,(const IfsFsHostRuntimeV2*h,uint32_t v,const char*l,uint32_t f),format_impl(h,v,l,f))
 WRAP(check_volume,(void*h,uint32_t f,uint64_t*n),check_impl(h,f,n))
 WRAP(create_file,(void*h,const char*p,uint32_t t),change_entry(h,p,NULL,t))
@@ -385,6 +384,13 @@ WRAP(truncate_file,(void*h,const char*p,uint64_t n),change_data(h,p,n,NULL,0,1))
 WRAP(write_file,(void*h,const char*p,uint64_t a,const void*s,uint32_t n),change_data(h,p,a,s,n,0))
 WRAP(sync_volume,(void*h),sync_impl(h))
 WRAP(recover_volume,(void*h,uint32_t f,uint64_t*n),recover_impl(h,f,n))
+WRAP(file_plan,(void*h,const char*p,uint32_t f,void**o),plan_impl(h,p,f,o))
+WRAP(file_execute,(void*h,void*p,uint64_t*n),execute_impl(h,p,n))
+WRAP(file_verify,(void*h,void*p),run_plan(h,p,NULL))
+static const IfsFsDefragOpsV2 defrag_ops={
+    .header={2,sizeof(defrag_ops),IFS_FS_GROUP_DEFRAG,0,IFS_FS_DEFRAG_ALL},
+    .map=file_map,.plan=file_plan,.execute=file_execute,.verify=file_verify,
+    .recover=recover_volume,.release_plan=file_release};
 WRAP(query,(void *p,IfsFsVolumeInfoV2 *o),query_impl(p,o))
 /* Mount has validated the native bitmap and reconciled its free count.
  * Use the same bit order and occupancy predicate as the namespace reader,
