@@ -109,6 +109,17 @@ static unsigned dirent(uint8_t *p,unsigned id,unsigned flags,unsigned attr,
     p32(p+4,id);p32(p+8,stamp);p32(p+12,bytes);p32(p+16,stamp);p32(p+20,stamp);
     p[30]=(uint8_t)len;copy(p+31,name,len);return n;
 }
+static unsigned attributes(const File *f)
+{
+    unsigned base=0,extension=0,dot=0;
+    for(unsigned i=0;i<f->len;i++){
+        unsigned c=(uint8_t)f->name[i];
+        if(c=='.'){if(dot||!base)return 96;dot=1;}
+        else if(c==' '||c=='+'||c==','||c==';'||c=='='||c=='['||c==']')return 96;
+        else if(dot)extension++;else base++;
+    }
+    return base>8||extension>3?96:32;
+}
 static void make_directory(const State *s,uint8_t *p)
 {
     unsigned order[FILES],count=0;
@@ -123,7 +134,7 @@ static void make_directory(const State *s,uint8_t *p)
     unsigned at=20;at+=dirent(p+at,s->root,1,16,"\1\1",2,0,s->stamp);
     for(unsigned i=0;i<count;i++){
         const File *f=s->file+order[i];
-        at+=dirent(p+at,s->root+1+order[i],0,32,f->name,f->len,f->size,f->stamp);
+        at+=dirent(p+at,s->root+1+order[i],0,attributes(f),f->name,f->len,f->size,f->stamp);
     }
     at+=dirent(p+at,0,8,0,"\377",1,0,0);p32(p+4,at);
 }

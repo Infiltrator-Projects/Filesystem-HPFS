@@ -17,6 +17,10 @@ static int load_file(const Volume *v,State *s,unsigned i,unsigned dirty,uint8_t 
     }
     if(bytes<f->size||bytes-f->size>=SECTOR)return IFS_FS_CORRUPT;
     make_fnode(s,f,want);
+    /* A rename publishes the Fnode hint before the directory. On a
+     * dirty volume only the directory is authoritative for the name.
+     * All other Fnode fields must still agree byte for byte. */
+    if(dirty&&raw[12]&&raw[12]<=NAME_LIMIT)copy(raw+12,want+12,16);
     if(!same(raw,want,SECTOR))return IFS_FS_UNSUPPORTED;
     assign(s->map,s->root+1+i,0);s->free--;
     if(dirty)p32(entry+12,f->size);

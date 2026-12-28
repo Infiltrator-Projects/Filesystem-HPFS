@@ -98,6 +98,12 @@ static int recover_impl(void *handle,uint32_t flags,uint64_t *count)
         /* Reload the media after any failed or short write. Never use
          * an earlier in-memory free-space count to choose repairs. */
         rc=get_raw(v,MAP_BASE,v->bits,s->bands*MAP_SIZE);
+        for(unsigned i=0;!rc&&i<FILES;i++)if(s->file[i].len){
+            uint8_t node[SECTOR],expect[SECTOR];
+            make_fnode(s,s->file+i,expect);
+            rc=get_raw(v,s->root+1+i,node,SECTOR);
+            if(!rc&&!same(node+12,expect+12,16))rc=put_raw(v,s->root+1+i,expect,SECTOR);
+        }
         if(!rc)rc=finish(v,s);
         if(!rc)rc=inspect(v,s,&dirty);
         if(!rc&&dirty)rc=IFS_FS_CORRUPT;

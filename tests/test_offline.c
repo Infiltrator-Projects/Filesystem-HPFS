@@ -148,6 +148,18 @@ int main(int argc,char **argv)
     CHECK(!core->read(mount,"/BLOCKER",0,got,4)&&!memcmp(got,"KEEP",4));
     CHECK(!core->create(mount,"/REUSED",IFS_FS_ENTRY_FILE));
     CHECK(!core->unmount(mount));
+    for(unsigned i=1;i<=6;i++){
+        CHECK(!core->mount(&h,&mount,&info));
+        m.fail_flush=i;
+        CHECK(core->rename(mount,"/BLOCKER","/SECOND")==IFS_FS_IO_ERROR&&!m.fail_flush);
+        CHECK(!core->unmount(mount));
+        CHECK(!core->mount(&h,&mount,&info));
+        uint64_t count=0;
+        CHECK(!d->recover(mount,0,&count));
+        CHECK(!core->read(mount,i<=3?"/BLOCKER":"/SECOND",0,got,4)&&!memcmp(got,"KEEP",4));
+        if(i>=4)CHECK(!core->rename(mount,"/SECOND","/BLOCKER"));
+        CHECK(!core->unmount(mount));
+    }
     /* The bitmap cannot advertise sector zero as free, even on a dirty volume. */
     unsigned char header[512],byte;
     CHECK(pread(m.fd,header,512,16*512)==512);
@@ -157,6 +169,10 @@ int main(int argc,char **argv)
     unsigned before=m.writes;
     byte^=1;CHECK(pwrite(m.fd,&byte,1,map)==1);
     CHECK(core->mount(&h,&mount,&info)==IFS_FS_CORRUPT&&!mount&&m.writes==before);
+    unsigned char dirty=1;
+    CHECK(pwrite(m.fd,&dirty,1,17*512+8)==1);
+    CHECK(core->mount(&h,&mount,&info)==IFS_FS_CORRUPT&&!mount&&m.writes==before);
+    dirty=0;CHECK(pwrite(m.fd,&dirty,1,17*512+8)==1);
     byte^=1;CHECK(pwrite(m.fd,&byte,1,map)==1&&!fsync(m.fd));
     result=0;
 done:
