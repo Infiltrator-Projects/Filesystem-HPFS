@@ -89,6 +89,13 @@ int main(int argc,char **argv)
         assert(core->directory_entry(v,"/",1,&e)==0&&!strcmp(name,"c"));
         assert(core->directory_entry(v,"/",2,&e)==0&&!strcmp(name,"dir"));
         assert(core->directory_entry(v,"/",3,&e)==IFS_FS_END);
+        const IfsFsDefragOpsV2 *map=(const void*)ifs_fs_group_v2(api,IFS_FS_GROUP_DEFRAG);
+        IfsFsExtentV2 run;uint32_t written=0;
+        assert(map&&map->map&&!map->map(v,"/BOOT.EFI",0,&run,1,&written));
+        assert(written==1&&run.physical_offset==80*B&&run.logical_offset==0&&run.length==512);
+        assert(!map->map(v,"/boot.efi",1,&run,1,&written)&&written==1);
+        assert(run.physical_offset==90*B&&run.logical_offset==512&&run.length==188);
+        assert(map->map(v,"/boot.efi",2,&run,1,&written)==IFS_FS_END&&!written);
         assert(core->stat(v,"/BOOT.EFI",&e)==0&&e.size_bytes==700);
         uint8_t buf[700];assert(core->read(v,"/boot.efi",0,buf,700)==0&&!memcmp(buf,blk(80),512)&&!memcmp(buf+512,blk(90),188));
         assert(core->read(v,"/dir/child",0,buf,3)==0&&!memcmp(buf,"yes",3));

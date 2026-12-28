@@ -196,7 +196,7 @@ static int child(const Volume *v,const Node *dir,const char *name,uint32_t lengt
 }
 /* Allocation B+ tree. Validate every entry at the visited level, parent
  * links and bounds; never return zero-filled data for an unmapped sector. */
-static int file_sector(const Volume *v,const Node *file,uint32_t logical,uint32_t *out)
+static int file_sector(const Volume *v,const Node *file,uint32_t logical,uint32_t *out,uint32_t *available)
 {
     uint8_t raw[512];const uint8_t *p=file->allocation;
     uint32_t seen[MAX_DEPTH],parent=file->id;
@@ -222,7 +222,7 @@ static int file_sector(const Volume *v,const Node *file,uint32_t logical,uint32_
                !!(raw[12]&32)!=first)return IFS_FS_CORRUPT;
             parent=chosen;first=0;p=raw+12;lower=lo;upper=hi;
         }else{
-            uint64_t prev=lower;uint32_t result=0;
+            uint64_t prev=lower;uint32_t result=0,left=0;
             for(unsigned i=0;i<used;++i){
                 uint32_t start=le32(p+8+i*12),count=le32(p+12+i*12),at=le32(p+16+i*12);
                 uint64_t end=(uint64_t)start+count;
@@ -230,11 +230,11 @@ static int file_sector(const Volume *v,const Node *file,uint32_t logical,uint32_
                    overlap(at,count,file->id,1))return IFS_FS_CORRUPT;
                 for(unsigned j=0;j<depth;++j)if(overlap(at,count,seen[j],1))return IFS_FS_CORRUPT;
                 for(unsigned j=0;j<i;++j)if(overlap(at,count,le32(p+16+j*12),le32(p+12+j*12)))return IFS_FS_CORRUPT;
-                if(logical>=start&&logical<end)result=at+logical-start;
+                if(logical>=start&&logical<end){result=at+logical-start;left=(uint32_t)(end-logical);}
                 prev=end;
             }
             if(!result)return IFS_FS_CORRUPT;
-            *out=result;return IFS_FS_OK;
+            *out=result;*available=left;return IFS_FS_OK;
         }
     }
 }
@@ -243,9 +243,10 @@ static int file_read(const Volume *v,const Node *n,uint64_t at,void *out,uint32_
     if((!out&&size)||at>n->bytes||size>n->bytes-at)return IFS_FS_INVALID;
     uint8_t *p=out;
     while(size){
-        uint32_t b,skip=(uint32_t)(at%512),chunk=512-skip;
-        if(chunk>size)chunk=size;
-        int rc=file_sector(v,n,(uint32_t)(at/512),&b);if(rc)return rc;
+        uint32_t b,left,skip=(uint32_t)(at%512);
+        int rc=file_sector(v,n,(uint32_t)(at/512),&b,&left);if(rc)return rc;
+        uint64_t bytes=(uint64_t)left*512-skip;
+        uint32_t chunk=bytes<size?(uint32_t)bytes:size;
         rc=rd(v,(uint64_t)b*512+skip,p,chunk);if(rc)return rc;
         p+=chunk;at+=chunk;size-=chunk;
     }
@@ -326,6 +327,35 @@ static int read_impl(void *p,const char *path,uint64_t at,void *out,uint32_t n)
 {Volume *v=mounted(p);if(!v)return IFS_FS_INVALID;Entry e;int rc=resolve(v,path,&e);if(rc)return rc;return e.node.type==IFS_FS_ENTRY_FILE?file_read(v,&e.node,at,out,n):IFS_FS_UNSUPPORTED;}
 static int query_impl(void *p,IfsFsVolumeInfoV2 *o)
 {Volume *v=mounted(p);if(!v||!o||o->structure_bytes<sizeof(*o))return IFS_FS_INVALID;info(v,o);return IFS_FS_OK;}
+/* Expose byte ranges from the same checked Fnode/Anode walk as read().
+ * A terminal partial sector contributes only the logical payload. */
+static int map_impl(void *handle,const char *path,uint64_t first,IfsFsExtentV2 *out,
+                    uint32_t cap,uint32_t *written)
+{
+    if(!written)return IFS_FS_INVALID;
+    *written=0;
+    Volume *v=mounted(handle);if(!v||!out||!cap)return IFS_FS_INVALID;
+    Entry e;int rc=resolve(v,path,&e);if(rc)return rc;
+    if(e.node.type!=IFS_FS_ENTRY_FILE)return IFS_FS_UNSUPPORTED;
+    uint64_t ordinal=0,at=0;
+    IfsFsExtentV2 run={0};
+    uint32_t n=0;
+    while(at<e.node.bytes){
+        unsigned block,length;
+        rc=file_sector(v,&e.node,(uint32_t)(at/SECTOR),&block,&length);if(rc)return rc;
+        uint64_t addr=(uint64_t)block*SECTOR,bytes=(uint64_t)length*SECTOR;
+        if(bytes>e.node.bytes-at)bytes=e.node.bytes-at;
+        if(run.length&&run.physical_offset+run.length!=addr){
+            if(ordinal++>=first)out[n++]=run;
+            if(n==cap){*written=n;return IFS_FS_OK;}
+            run.length=0;
+        }
+        if(!run.length)run=(IfsFsExtentV2){.logical_offset=at,.physical_offset=addr};
+        run.length+=bytes;at+=bytes;
+    }
+    if(run.length&&ordinal>=first)out[n++]=run;
+    *written=n;return n?IFS_FS_OK:IFS_FS_END;
+}
 #define WRAP(name,args,call) static int name args{if(!enter())return IFS_FS_BUSY;return leave(call);}
 WRAP(probe,(const IfsFsHostRuntimeV2 *h,uint32_t *v),probe_impl(h,v))
 WRAP(mount,(const IfsFsHostRuntimeV2 *h,void **p,IfsFsVolumeInfoV2 *o),mount_impl(h,p,o))
@@ -333,6 +363,10 @@ WRAP(unmount,(void *p),unmount_impl(p))
 WRAP(stat_path,(void *p,const char *s,IfsFsEntryV2 *o),stat_impl(p,s,o))
 WRAP(list_path,(void *p,const char *s,uint32_t i,IfsFsEntryV2 *o),list_impl(p,s,i,o))
 WRAP(read_path,(void *p,const char *s,uint64_t a,void *b,uint32_t n),read_impl(p,s,a,b,n))
+WRAP(file_map,(void*h,const char*p,uint64_t a,IfsFsExtentV2*out,uint32_t n,uint32_t*w),map_impl(h,p,a,out,n,w))
+static const IfsFsDefragOpsV2 defrag_ops={
+    .header={2,sizeof(defrag_ops),IFS_FS_GROUP_DEFRAG,0,IFS_FS_DEFRAG_MAP},
+    .map=file_map};
 WRAP(query,(void *p,IfsFsVolumeInfoV2 *o),query_impl(p,o))
 /* Mount has validated the native bitmap and reconciled its free count.
  * Use the same bit order and occupancy predicate as the namespace reader,
@@ -362,10 +396,11 @@ static const IfsFsAllocationOpsV2 allocation_ops = {
 static const IfsFsCoreOpsV2 core={.header={2,sizeof(core),IFS_FS_GROUP_CORE,0,IFS_FS_CORE_PROBE|IFS_FS_CORE_MOUNT|IFS_FS_CORE_STAT|IFS_FS_CORE_LIST|IFS_FS_CORE_READ},.probe=probe,.mount=mount,.unmount=unmount,.stat=stat_path,.directory_entry=list_path,.read=read_path};
 static const IfsFsVolumeOpsV2 volume={.header={2,sizeof(volume),IFS_FS_GROUP_VOLUME,0,IFS_FS_VOLUME_QUERY},.query=query};
 static const IfsFsGroupHeaderV2 *group(uint32_t id,uint32_t lo,uint32_t hi)
-{if(lo>2||hi<2)return NULL;if(id==IFS_FS_GROUP_CORE)return &core.header;if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_ops.header;
+{if(lo>2||hi<2)return NULL;if(id==IFS_FS_GROUP_DEFRAG)return &defrag_ops.header;
+ if(id==IFS_FS_GROUP_CORE)return &core.header;if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_ops.header;
  if(id==IFS_FS_GROUP_VOLUME)return &volume.header;
  return NULL;}
 static const IfsFsModuleApiV2 api={.abi_version=2,.structure_bytes=sizeof(api),.format_id="hpfs",
     .runtime_profiles = IFS_FS_PROFILE_HOSTED | IFS_FS_PROFILE_FREESTANDING | IFS_FS_PROFILE_FIRMWARE,
-.group_mask=IFS_FS_GROUP_BIT(IFS_FS_GROUP_ALLOCATION)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME),.query_group=group};
+.group_mask=IFS_FS_GROUP_BIT(IFS_FS_GROUP_DEFRAG)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_ALLOCATION)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_CORE)|IFS_FS_GROUP_BIT(IFS_FS_GROUP_VOLUME),.query_group=group};
 __attribute__((visibility("default")))const IfsFsModuleApiV2 *infiltrator_filesystem_api_v2(void){return &api;}
