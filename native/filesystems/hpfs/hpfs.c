@@ -6,7 +6,7 @@
  * semantics, no active hotfix remapping or HPFS386-specific features.
  */
 #include <infiltratr/filesystem_module_v2.h>
-#include <infiltratr/filesystem_partition_provider_v2.h>
+#include "filesystem_partition_provider_v2.h"
 #include <infiltratr/filesystem_block_map_v2.h>
 #include <stdint.h>
 #include <stddef.h>
