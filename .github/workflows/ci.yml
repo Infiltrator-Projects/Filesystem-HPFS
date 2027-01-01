@@ -51,7 +51,7 @@ jobs:
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           dpkg-deb -x "dist/filesystem-hpfs_$(cat VERSION)_amd64.deb" "$work"
-          export IFS_TEST_MODULE_PARENT="$work/System"
+          export IFS_TEST_MODULE_PARENT="$work/System/Libraries"
           module="$IFS_TEST_MODULE_PARENT/Filesystems/HPFS.so"
           cmp build/HPFS.so "$module"
           bash tests/check-single-driver.sh "$module"
@@ -130,8 +130,8 @@ jobs:
           chmod +x "$run"
           "$run" --profile aggressive --system-package-mode --build-only --output "$work/native"
           deb="filesystem-hpfs_${version}_amd64.deb"
-          pdf="System/Resources/Documentation/Filesystem-HPFS.pdf"
-          so="System/Filesystems/HPFS.so"
+          pdf="System/Resources/Manuals/Filesystems/HPFS.pdf"
+          so="System/Libraries/Filesystems/HPFS.so"
           for package in "dist/$deb" "$work/native/$deb"; do
             test "$(dpkg-deb -f "$package" Package)" = 'filesystem-hpfs'
             test "$(dpkg-deb -f "$package" Version)" = "$version"

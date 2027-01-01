@@ -52,7 +52,7 @@ The offline formatter accepts 4 KiB aligned volumes from 16 MiB through 2 GiB. U
 
 ## 5. Build, installation and release
 
-The target installation is `/System/Filesystems/HPFS.so` and `/System/Resources/Documentation/Filesystem-HPFS.pdf`. The [v0.1.1 runtime release](https://github.com/Infiltrator-Projects/Filesystem-HPFS/releases/tag/v0.1.1) is published with portable amd64 DEB and native RUN assets. For development, check out the pinned Libraries revision shown in CI, then run `make check`.
+The target installation is `/System/Libraries/Filesystems/HPFS.so` and `/System/Resources/Manuals/Filesystems/HPFS.pdf`. The [v0.1.1 runtime release](https://github.com/Infiltrator-Projects/Filesystem-HPFS/releases/tag/v0.1.1) is published with portable amd64 DEB and native RUN assets. For development, check out the pinned Libraries revision shown in CI, then run `make check`.
 
 ## 6. Qualification and limitations
 
