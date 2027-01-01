@@ -1,5 +1,26 @@
 # Filesystem-HPFS
 
+## Offline engineering handbook
+
+The [OS/2 HPFS handbook](docs/HPFS.pdf) explores **FNODEs, directory trees and bands**. Its 38 pages include a worked image, annotated source, field tables, I/O traces, recovery exercises and a linked index.
+
+The lab pins the provider source at [484f74f9c154](https://github.com/Infiltrator-Projects/Filesystem-HPFS/tree/484f74f9c154d4f116420bbe78c5eacbdecf171c). It exercises the stated geometry. The project’s qualification limits still apply.
+
+Save the original PDF and extract the attached `workshop.zip`. With the Linux development tools listed in the lab, run these commands from the checkout root using a fresh study directory.
+
+```sh
+mkdir study
+pdfdetach -save 1 -o study/workshop.zip docs/HPFS.pdf
+cd study
+unzip -q workshop.zip
+sh run.sh
+python3 construct.py empty
+python3 construct.py example
+cmp example.img specimen.img
+```
+
+The Python constructors use the recorded sector placements for this example. The separate compiled exercise calculates the layout through the formatter. Both work on new regular files without network access. See `START.txt` and `ORIGIN` in the attachment for prerequisites and source revisions.
+
 ## Mandatory original operating-system compatibility
 
 **Modern implementation; original filesystem behaviour; complete native compatibility.** This is a binding engineering requirement for this provider, not a claim that qualification is already complete.
@@ -44,7 +65,7 @@ Tests include byte-authored trees, both logical sector sizes, interrupted public
 - [Pinned central source baseline](https://github.com/Infiltrator-Projects/Filesystems/tree/101026021d9088d80b7f0f472d9061f0e2c688a3/native/filesystems/hpfs)
 - [Native design](native/filesystems/hpfs/DESIGN.md)
 - [Migration and qualification plan](MIGRATION_STATUS.md)
-- [Original-format reference source](docs/HPFS.pdfstreams) and [PDF](docs/HPFS.pdf)
+- [Earlier compact edition drawing source](docs/HPFS.pdfstreams) and [PDF](docs/HPFS.pdf)
 - [Project philosophy](docs/PHILOSOPHY.md)
 - [Common ABI](https://github.com/Infiltrator-Projects/Libraries)
 
