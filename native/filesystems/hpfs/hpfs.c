@@ -418,9 +418,26 @@ static const IfsFsAllocationOpsV2 allocation_ops = {
     .header={2,sizeof(allocation_ops),IFS_FS_GROUP_ALLOCATION,0,IFS_FS_ALLOCATION_MAP},
     .map=allocation_map
 };
-static const IfsFsCoreOpsV2 core={.header={2,sizeof(core),IFS_FS_GROUP_CORE,0,IFS_FS_CORE_ALL},
- .create=create_file,.write=write_file,.remove=remove_file,.truncate=truncate_file,.rename=rename_file,
- .probe=probe,.mount=mount,.unmount=unmount,.stat=stat_path,.directory_entry=list_path,.read=read_path};
+#include "filesystem_identity_v2.h"
+
+/* The paired signatures belong to the superblock. Spare state, allocation and
+ * root traversal belong to probe. */
+static int identify_format_v2(const IfsFsHostRuntimeV2 *h)
+{
+    uint8_t b[8];
+    int rc = ifs_id_read(h, 8192u, b, sizeof b);
+    if (rc) return rc;
+    return ifs_id_le32(b) == 0xf995e849u && ifs_id_le32(b + 4) == 0xfa53e9c5u ? IFS_FS_OK : IFS_FS_NOT_FOUND;
+}
+
+static const IfsFsIdentityCoreV2 core={
+    {
+        .header={2,sizeof(core),IFS_FS_GROUP_CORE,0,IFS_FS_CORE_ALL},
+         .create=create_file,.write=write_file,.remove=remove_file,.truncate=truncate_file,.rename=rename_file,
+         .probe=probe,.mount=mount,.unmount=unmount,.stat=stat_path,.directory_entry=list_path,.read=read_path
+    },
+    IFS_FS_IDENTITY_TAG_V2, identify_format_v2
+};
 static const IfsFsVolumeOpsV2 volume={.header={2,sizeof(volume),IFS_FS_GROUP_VOLUME,0,IFS_FS_VOLUME_QUERY|IFS_FS_VOLUME_FORMAT|IFS_FS_VOLUME_CHECK|IFS_FS_VOLUME_REPAIR|IFS_FS_VOLUME_SYNC},
  .sync=sync_volume,.repair=recover_volume,
  .query=query,.format=format_volume,.check=check_volume};
@@ -428,7 +445,7 @@ static const IfsFsGroupHeaderV2 *group(uint32_t id,uint32_t lo,uint32_t hi)
 {if(lo>2||hi<2)return NULL;
  if(id==IFS_FS_GROUP_FORMAT_PROFILE)return &format_ops.header;
  if(id==IFS_FS_GROUP_DEFRAG)return &defrag_ops.header;
- if(id==IFS_FS_GROUP_CORE)return &core.header;
+ if(id==IFS_FS_GROUP_CORE)return &core.base.header;
  if(id==IFS_FS_GROUP_ALLOCATION)return &allocation_ops.header;
  if(id==IFS_FS_GROUP_VOLUME)return &volume.header;
  return NULL;}
